@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { FormaComponent } from '../components/forma.component';
 import { PlanMapaGeoComponent } from '../components/plan-mapa-geo.component';
 import { PlanTimelineComponent } from '../components/plan-timeline.component';
+import { PlanTraficoComponent } from '../components/plan-trafico.component';
 import { PlanStore } from '../core/plan.store';
 import { PRIORIDAD } from '../core/models';
 
@@ -17,7 +18,7 @@ const FILAS: [string, string][] = [
 /** Plan de turno: el día de trabajo de todos los serenazgos, que cambia con cada evento. */
 @Component({
   selector: 'app-plan-page',
-  imports: [FormsModule, FormaComponent, PlanMapaGeoComponent, PlanTimelineComponent],
+  imports: [FormsModule, FormaComponent, PlanMapaGeoComponent, PlanTimelineComponent, PlanTraficoComponent],
   template: `
   @if (store.vista(); as v) {
   <section class="vista plan" aria-label="Plan de turno">
@@ -107,6 +108,13 @@ const FILAS: [string, string][] = [
       <div class="kpi"><b>{{ v.metricas.carga_media_h }} h</b><span>Carga media (máx {{ v.metricas.carga_max_h }} h)</span></div>
     </dl>
 
+    <div class="plan-doble">
+    <article class="card trafico-card">
+      <div class="card-cab"><h2>Tráfico por horarios</h2><span class="cuenta">{{ v.turno.trafico.nivel }}</span></div>
+      <app-plan-trafico />
+      <p class="sub">En el mapa, activa la capa «Tráfico por horarios»: avenidas y calles se pintan de verde (fluido) a rojo (hora punta).
+        Cada evento se asigna al serenazgo que <b>llega antes</b> con este tráfico, sin que nadie tenga que aceptar.</p>
+    </article>
     <article class="card actividad">
       <div class="card-cab"><h2>Actividad en vivo</h2><span class="cuenta">últimos eventos reportados</span></div>
       <ul class="act">
@@ -117,6 +125,7 @@ const FILAS: [string, string][] = [
         } @empty { <li>Aún no hay eventos en este turno.</li> }
       </ul>
     </article>
+    </div>
 
     <div class="plan-grid">
       <article class="card">

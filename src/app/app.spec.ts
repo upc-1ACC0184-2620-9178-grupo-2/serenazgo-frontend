@@ -24,7 +24,20 @@ describe('Aplicativo de despacho (integración con el backend)', () => {
     const el: HTMLElement = fx.nativeElement;
     fx.detectChanges();
     await TestBed.inject(Router).navigateByUrl('/despacho');
-    await esperar(fx, '.stats dd');
+    await esperar(fx, '.auto-card');                                              // la asignación automática ya corrió
+    for (let i = 0; i < 60 && el.querySelectorAll('.item').length >= 50; i++) { await new Promise((r) => setTimeout(r, 100)); fx.detectChanges(); }
+
+    // asignación automática: se asignó solo, sin aceptar nada
+    expect(el.querySelectorAll('.auto-li').length).toBeGreaterThan(20);
+    expect(el.querySelectorAll('.item').length).toBe(50 - el.querySelectorAll('.auto-li').length);   // quedan solo los sin cobertura
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.includes('Confirmar'))).toBe(false);
+    expect(el.querySelector('.auto-nota')?.textContent).toContain('automática');
+    console.log('AUTO:', el.querySelectorAll('.auto-li').length, 'asignadas | quedan', el.querySelectorAll('.item').length);
+
+    // modo manual: nuevo ciclo con la asignación automática apagada
+    await TestBed.inject(DespachoStore).setAuto(false);
+    ([...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Nuevo ciclo')) as HTMLElement).click();
+    for (let i = 0; i < 60 && el.querySelectorAll('.item').length !== 50; i++) { await new Promise((r) => setTimeout(r, 100)); fx.detectChanges(); }
 
     expect(el.querySelectorAll('.item').length).toBe(50);
     expect(el.querySelectorAll('.base-card').length).toBe(3);
@@ -108,6 +121,9 @@ describe('Plan de turno (integración con el backend)', () => {
     expect(el.querySelector('.reloj .hora')?.textContent).not.toBe(txt);           // el reloj corre cada segundo
     expect(el.querySelector('.actividad')).toBeTruthy();
     expect(el.querySelector('.trafico')?.textContent).toContain('Tráfico');                    // tráfico por horarios
+    expect(el.querySelector('.traf-chart')).toBeTruthy();                                       // curva del tráfico del turno
+    expect(el.querySelector('app-plan-mapa-geo .leaflet-control-layers')?.textContent).toContain('Tráfico por horarios');
+    expect(el.querySelectorAll('app-plan-mapa-geo .leaflet-overlay-pane path').length).toBeGreaterThan(2);   // capa de tráfico dibujada
     expect(el.querySelector('app-plan-mapa-geo .leaflet-control-layers')?.textContent).toContain('Salidas desde las bases');
     expect(TestBed.inject(PlanStore).vista()!.serenazgos.filter((s) => s.puesto).length).toBeGreaterThan(90);   // salieron a patrullar
     console.log('EN VIVO:', txt, '->', el.querySelector('.reloj .hora')?.textContent, '|', el.querySelector('.modo')?.textContent);

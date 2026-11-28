@@ -17,6 +17,10 @@ export class DespachoStore {
   readonly estado = signal<Estado | null>(null);
   readonly asig = signal<Asignacion | null>(null);
   readonly sel = signal<string | null>(null);
+  /** Asignación automática: las recomendaciones se confirman solas, sin que el operador acepte. */
+  readonly auto = signal(true);
+  readonly asignadasAuto = signal<{ incidente_id: string; unidad: string; base: string; tiempo: number }[]>([]);
+  private autoEnCurso = false;
   readonly over = signal<Record<string, number>>({});   // incidente -> unidad elegida por el operador
   readonly orden = signal<'prioridad' | 'recientes'>('prioridad');
   readonly q = signal('');
@@ -99,6 +103,29 @@ export class DespachoStore {
     this.over.set({});
     const s = this.sel();
     if (!s || !estado.incidentes.some((i) => i.id_caso === s)) this.sel.set(this.lista()[0]?.id_caso ?? null);
+    if (this.auto() && asig.asignaciones.length && !this.autoEnCurso) await this.autoAsignar();
+  }
+
+  /** Confirma de una vez todo lo recomendado (operador "automático"), sin pedir aceptación. */
+  async autoAsignar(): Promise<void> {
+    const recomendadas = (this.asig()?.asignaciones ?? []).map((a) => ({
+      incidente_id: a.incidente_id, unidad: a.unidad, base: a.base, tiempo: a.tiempo }));
+    this.autoEnCurso = true;
+    try {
+      const r = await firstValueFrom(this.api.asignacionAutomatica());
+      this.asignadasAuto.update((prev) => [...recomendadas, ...prev].slice(0, 60));
+      this.toast.mostrar(`Asignadas automáticamente ${r.confirmadas} unidades` +
+        (r.sin_cobertura.length ? ` · ${r.sin_cobertura.length} sin cobertura` : '') + '.');
+      await this.refrescar();
+    } catch (e) {
+      this.toast.mostrar(this.mensaje(e), true);
+    } finally {
+      this.autoEnCurso = false;
+    }
+  }
+  async setAuto(activo: boolean): Promise<void> {
+    this.auto.set(activo);
+    if (activo) await this.refrescar();
   }
   private mensaje(e: unknown): string {
     const err = e as { error?: { detail?: unknown }; message?: string; status?: number };

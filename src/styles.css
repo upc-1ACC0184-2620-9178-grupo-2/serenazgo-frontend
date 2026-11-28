@@ -254,3 +254,16 @@ app-forma{display:inline-flex;vertical-align:middle}
 .tr-intenso{background:#FFF1C9;color:#5C4200}
 .tr-moderado{background:#EAF3FB;color:#1F4E79}
 .tr-fluido{background:#DDF3E7;color:#14532D}
+
+/* Asignación automática */
+.auto-sw{color:#fff;font-weight:600}
+.auto-sw input{width:20px;height:20px}
+.auto-nota{margin:0}
+.auto-lista{max-height:260px}
+.auto-li{padding:6px 10px;background:#F4F6FB;border-radius:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}
+
+/* Tráfico: curva */
+.plan-doble{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.traf-chart{width:100%;height:auto;display:block}
+.plan .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin:0 4px 0 8px}
+@media (max-width:1100px){.plan-doble{grid-template-columns:1fr}}
