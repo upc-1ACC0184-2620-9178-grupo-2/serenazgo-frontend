@@ -19,6 +19,8 @@ export class ApiService {
 
   confirmar = (pares: ParConfirmacion[]) =>
     this.http.post<{ confirmadas: number }>(this.url('/api/asignacion/confirmar'), { pares });
+  asignacionAutomatica = () =>
+    this.http.post<{ confirmadas: number; sin_cobertura: string[]; tiempo_medio: number }>(this.url('/api/asignacion/automatica'), {});
   escalar = (incidentes: string[]) =>
     this.http.post<{ escalados: number }>(this.url('/api/escalar'), { incidentes });
   nuevoCiclo = () => this.http.post<{ ciclo: number }>(this.url('/api/ciclo/nuevo'), {});

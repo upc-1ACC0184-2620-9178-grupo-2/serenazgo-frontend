@@ -11,6 +11,8 @@ export interface Red {
   limites: Limites; nodos: number[][]; aristas: number[][]; bloqueados: number[][];
   bases: BaseDto[]; n_nodos: number; n_aristas: number;
   /** (lat, lng) del origen del plano en km; null si el backend ya entrega coordenadas geográficas */
+  /** tipo de cada tramo de `aristas` (mismo orden): 1 = avenida, 0 = calle local */
+  clases: number[];
   anclaje: [number, number] | null;
   /** contorno del distrito de Ventanilla en coordenadas del plano */
   distrito: number[][] | null;
@@ -86,6 +88,8 @@ export interface PlanVista {
     tiempo_real: boolean; velocidad: number; zona_horaria: string; eventos_por_hora: number;
     trafico: { arterial: number; local: number; nivel: string };
   };
+  /** tráfico a lo largo del turno (cada 30 min) para dibujar la curva */
+  trafico_turno: { min: number; hora: string; arterial: number; local: number }[];
   estrategia: string; estrategias: { nombre: string; descripcion: string }[];
   serenazgos: PlanSerenazgo[]; eventos: PlanEvento[]; sin_cobertura: number[];
   bases: BaseDto[]; metricas: PlanMetricas;

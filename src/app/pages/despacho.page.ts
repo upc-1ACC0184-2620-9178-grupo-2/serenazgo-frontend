@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { DespachoStore } from '../core/despacho.store';
 import { MinutosPipe } from '../core/minutos.pipe';
 import { PRIORIDAD } from '../core/models';
@@ -9,7 +10,7 @@ import { MapaGeoComponent } from '../components/mapa-geo.component';
 /** Pantalla principal del operador (Figura 4 del informe). */
 @Component({
   selector: 'app-despacho-page',
-  imports: [MapaComponent, MapaGeoComponent, FormaComponent, MinutosPipe],
+  imports: [FormsModule, MapaComponent, MapaGeoComponent, FormaComponent, MinutosPipe],
   template: `
   @if (store.errorCarga(); as e) {
     <p class="card" role="alert">{{ e }}</p>
@@ -20,6 +21,7 @@ import { MapaGeoComponent } from '../components/mapa-geo.component';
       <article class="card resumen" aria-labelledby="h-resumen">
         <div class="card-cab">
           <h2 id="h-resumen">Resumen del ciclo</h2>
+          <label class="chk auto-sw"><input type="checkbox" [ngModel]="store.auto()" (ngModelChange)="store.setAuto($event)"> Asignación automática</label>
           <button class="btn chip-btn" type="button" (click)="store.nuevoCiclo()">Nuevo ciclo</button>
         </div>
         <div class="mapa-caja" [class.modo-ubicar]="store.ubicando()">
@@ -76,10 +78,12 @@ import { MapaGeoComponent } from '../components/mapa-geo.component';
               </select>
               <span class="tiempo">{{ a.tiempo | minutos }}</span>
               <span class="detalle">desde {{ a.base }}@if (alternativa(); as alt) { · alternativa {{ alt.unidad }}, {{ alt.tiempo | minutos }} }</span>
+              @if (!store.auto()) {
               <button class="btn-ok" type="button" (click)="store.confirmar([a.incidente_id])"
                       [attr.aria-label]="'Confirmar asignación de ' + a.unidad + ' al incidente ' + a.incidente_id">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
               </button>
+              }
             </article>
           } @else {
             <article class="card sel-uni vacio" aria-live="polite">
@@ -134,10 +138,25 @@ import { MapaGeoComponent } from '../components/mapa-geo.component';
         <div class="card-cab"><h2>Sin cobertura</h2><span class="pill-rojo">{{ asig.sin_cobertura.length }}</span></div>
         <div id="minimapa"><app-mapa [mini]="true" /></div>
         <button class="btn secundario ancho" type="button" [disabled]="!asig.sin_cobertura.length" (click)="store.escalar()">Escalar al supervisor</button>
-        <button class="btn primario ancho" type="button" [disabled]="!store.asignaciones().length" (click)="store.confirmar()">
-          {{ store.asignaciones().length ? 'Confirmar ' + store.asignaciones().length + ' asignaciones' : 'Sin asignaciones' }}
-        </button>
+        @if (store.auto()) {
+          <p class="nota auto-nota">Asignación automática activada: cada incidente se asigna solo a la unidad que llega antes, sin confirmar.</p>
+        } @else {
+          <button class="btn primario ancho" type="button" [disabled]="!store.asignaciones().length" (click)="store.confirmar()">
+            {{ store.asignaciones().length ? 'Confirmar ' + store.asignaciones().length + ' asignaciones' : 'Sin asignaciones' }}
+          </button>
+        }
       </article>
+
+      @if (store.asignadasAuto().length) {
+        <article class="card auto-card">
+          <div class="card-cab"><h2>Asignadas automáticamente</h2><span class="cuenta">{{ store.asignadasAuto().length }}</span></div>
+          <ul class="lista auto-lista">
+            @for (a of store.asignadasAuto(); track a.incidente_id) {
+              <li class="auto-li"><b>#{{ a.incidente_id }}</b> → {{ a.unidad }} <span class="t2">{{ a.base }} · {{ a.tiempo | minutos }}</span></li>
+            }
+          </ul>
+        </article>
+      }
     </aside>
   </section>
   }`,
