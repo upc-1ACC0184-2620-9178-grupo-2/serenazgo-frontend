@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { ApiService } from './api.service';
 import { DespachoStore } from './despacho.store';
 import {
-  Cambio, Comparacion, PlanEvento, PlanSerenazgo, PlanVista, Prioridad, Redistribucion, ResultadoSi,
+  Cambio, Comparacion, PlanEvento, PlanSerenazgo, PlanTarea, PlanVista, Prioridad, Redistribucion, ResultadoSi,
 } from './models';
 import { ToastService } from './toast.service';
 
@@ -32,6 +32,7 @@ export class PlanStore {
   readonly filtro = signal<string>('todos');
   readonly mostrarTodos = signal(false);
   readonly error = signal<string | null>(null);
+  readonly ahoraMin = signal(0);                            // minuto de turno actual (con fracción, avanza cada segundo)
   readonly horaViva = signal('');                           // HH:MM:SS que avanza cada segundo
 
   private t0 = Date.now();                                  // cuándo llegó la última vista
@@ -51,6 +52,46 @@ export class PlanStore {
     const f = this.filtro();
     return (this.vista()?.eventos ?? []).filter((e) => f === 'todos' || e.estado === f);
   });
+
+
+  // ---- historial: qué es cada evento y cuánto lleva / tardó ----
+  private pad(n: number): string { return String(n).padStart(2, '0'); }
+  /** Duración legible. En vivo muestra segundos para que se vea correr el contador. */
+  durar(min: number, vivo = false): string {
+    const s = Math.max(0, Math.round(min * 60)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), seg = s % 60;
+    if (h) return `${h} h ${this.pad(m)} min`;
+    return vivo ? `${m} min ${this.pad(seg)} s` : `${Math.round(min)} min`;
+  }
+  tareaDe(e: PlanEvento): PlanTarea | undefined {
+    const s = e.serenazgo_id != null ? this.serenazgosPorId().get(e.serenazgo_id) : undefined;
+    return s?.tareas.find((t) => t.tipo === 'evento' && t.evento_id === e.id);
+  }
+  /** Texto de tiempo según el estado del evento (usa el reloj vivo). */
+  tiempoEvento(e: PlanEvento): { texto: string; atrasado: boolean } {
+    const ahora = this.ahoraMin(), t = this.tareaDe(e);
+    switch (e.estado) {
+      case 'atendido':
+        return { texto: `Llegó a los ${e.respuesta ?? '—'} min · atención ${e.duracion_min} min`, atrasado: (e.retraso ?? 0) > 0 };
+      case 'atendiendo': {
+        const lleva = ahora - (e.inicio ?? ahora);
+        return { texto: `Atendiendo ${this.durar(lleva, true)} de ${e.duracion_min} min`, atrasado: lleva > e.duracion_min };
+      }
+      case 'en_camino': {
+        const lleva = ahora - (t?.salida ?? ahora), falta = (t?.llegada ?? ahora) - ahora;
+        return { texto: `En camino ${this.durar(lleva, true)} · llega en ${this.durar(Math.max(0, falta), true)}`, atrasado: (e.retraso ?? 0) > 0 };
+      }
+      case 'asignado': {
+        if (e.reportado_min > ahora) return { texto: `Agendado ${this.hora(e.reportado_min)} · faltan ${this.durar(e.reportado_min - ahora)}`, atrasado: false };
+        return { texto: `Esperando salida ${this.durar(ahora - e.reportado_min, true)}`, atrasado: ahora - e.reportado_min > e.plazo_min };
+      }
+      case 'sin_cobertura':
+        return { texto: `Sin unidad · lleva ${this.durar(Math.max(0, ahora - e.reportado_min), true)}`, atrasado: true };
+      default:
+        return { texto: 'Cancelado', atrasado: false };
+    }
+  }
+  /** Historial: lo más reciente primero, con filtro de estado reutilizado. */
+  readonly historial = computed(() => [...this.eventosFiltrados()].sort((a, b) => b.reportado_min - a.reportado_min));
 
   hora(minutos: number): string {
     const v = this.vista();
@@ -125,6 +166,7 @@ export class PlanStore {
     if (!v) return;
     const extra = v.turno.tiempo_real ? (Date.now() - this.t0) / 60000 * v.turno.velocidad : 0;
     const base = +v.turno.inicio.slice(11, 13) * 3600 + +v.turno.inicio.slice(14, 16) * 60;
+    this.ahoraMin.set(v.turno.ahora_min + extra);
     const tot = Math.floor(base + (v.turno.ahora_min + extra) * 60);
     const f = (n: number) => String(n).padStart(2, '0');
     this.horaViva.set(`${f(Math.floor(tot / 3600) % 24)}:${f(Math.floor(tot % 3600 / 60))}:${f(tot % 60)}`);
