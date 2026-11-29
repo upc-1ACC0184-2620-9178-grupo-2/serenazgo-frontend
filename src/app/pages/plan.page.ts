@@ -5,7 +5,7 @@ import { PlanMapaGeoComponent } from '../components/plan-mapa-geo.component';
 import { PlanTimelineComponent } from '../components/plan-timeline.component';
 import { PlanTraficoComponent } from '../components/plan-trafico.component';
 import { PlanStore } from '../core/plan.store';
-import { PRIORIDAD } from '../core/models';
+import { PRIORIDAD, PlanEvento, PlanSerenazgo } from '../core/models';
 
 const ESTADOS = ['todos', 'asignado', 'en_camino', 'atendiendo', 'atendido', 'cancelado', 'sin_cobertura'];
 const FILAS: [string, string][] = [
@@ -121,7 +121,8 @@ const FILAS: [string, string][] = [
         @for (e of recientes(); track e.id) {
           <li><b>{{ store.hora(e.reportado_min) }}</b> <app-forma [p]="e.prioridad" [size]="14" /> {{ e.tipologia }}
             <span class="est" [class]="'est-' + e.estado">{{ e.estado }}</span>
-            @if (e.serenazgo_id) { → {{ store.etiqueta(e.serenazgo_id) }} }</li>
+            @if (e.serenazgo_id) { → {{ store.etiqueta(e.serenazgo_id) }} }
+            <span class="t2 blq">{{ e.direccion }} · {{ store.tiempoEvento(e).texto }}</span></li>
         } @empty { <li>Aún no hay eventos en este turno.</li> }
       </ul>
     </article>
@@ -148,7 +149,7 @@ const FILAS: [string, string][] = [
             <summary>{{ c.titulo }} · {{ c.lista.length }} reasignados</summary>
             <ul class="cambios">
               @for (x of c.lista.slice(0, 25); track x.evento_id) {
-                <li>Evento {{ x.evento_id }}: {{ store.etiqueta(x.de) }} → <b>{{ store.etiqueta(x.a) }}</b></li>
+                <li>#{{ x.evento_id }} {{ store.eventosPorId().get(x.evento_id)?.tipologia }}: {{ store.etiqueta(x.de) }} → <b>{{ store.etiqueta(x.a) }}</b></li>
               }
             </ul>
           </details>
@@ -164,7 +165,7 @@ const FILAS: [string, string][] = [
                       (click)="store.seleccionarSerenazgo(store.sel() === s.id ? null : s.id)">
                 <span class="punto" [class]="'u-' + s.estado" aria-hidden="true"></span>
                 <span><span class="t1">{{ s.etiqueta }}</span><br>
-                  <span class="t2">{{ s.eventos.length ? 'Eventos ' + s.eventos.join(', ') : 'Sin eventos' }}</span></span>
+                  <span class="t2">{{ resumen(s) }}</span></span>
                 <span class="tm">{{ s.utilizacion_pct }}%</span>
               </button>
             </li>
@@ -180,7 +181,11 @@ const FILAS: [string, string][] = [
               @for (t of s.tareas; track $index) {
                 <li [class.cancelada]="t.tipo === 'cancelada'">
                   <b>{{ store.hora(t.inicio) }}–{{ store.hora(t.fin) }}</b>
-                  @if (t.tipo === 'reposicion') { Traslado a su puesto de patrullaje } @else { Evento {{ t.evento_id }}{{ t.retraso > 0 ? ' · retraso ' + t.retraso + ' min' : '' }} }
+                  @if (t.tipo === 'reposicion') { Traslado a su puesto de patrullaje }
+                  @else if (store.eventosPorId().get(t.evento_id ?? -1); as ev) {
+                    <app-forma [p]="ev.prioridad" [size]="12" /> #{{ ev.id }} {{ ev.tipologia }}
+                    <span class="t2 blq">{{ ev.direccion }} · {{ store.tiempoEvento(ev).texto }}{{ t.retraso > 0 ? ' · retraso ' + t.retraso + ' min' : '' }}</span>
+                  } @else { Evento {{ t.evento_id }}{{ t.retraso > 0 ? ' · retraso ' + t.retraso + ' min' : '' }} }
                 </li>
               } @empty { <li>Sin tareas asignadas.</li> }
             </ol>
@@ -237,22 +242,23 @@ const FILAS: [string, string][] = [
     </article>
 
     <article class="card">
-      <div class="card-cab"><h2>Eventos</h2>
+      <div class="card-cab"><h2>Historial de eventos</h2>
         <select aria-label="Filtrar por estado" [ngModel]="store.filtro()" (ngModelChange)="store.filtro.set($event)">
           @for (e of estados; track e) { <option [value]="e">{{ e }}</option> }
         </select></div>
       <div class="gantt-caja">
         <table>
           <thead><tr><th scope="col">#</th><th scope="col">Prioridad</th><th scope="col">Tipología</th><th scope="col">Hora</th>
-            <th scope="col">Estado</th><th scope="col">Serenazgo</th><th scope="col">Retraso</th><th scope="col">Acciones</th></tr></thead>
+            <th scope="col">Estado</th><th scope="col">Tiempo</th><th scope="col">Serenazgo</th><th scope="col">Retraso</th><th scope="col">Acciones</th></tr></thead>
           <tbody>
             @for (e of store.eventosFiltrados().slice(0, 200); track e.id) {
               <tr [class.sel-fila]="e.id === store.selEvento()" (click)="store.seleccionarEvento(e.id)">
                 <td>{{ e.id }}</td>
                 <td><app-forma [p]="e.prioridad" /> {{ nombre(e.prioridad) }}</td>
-                <td>{{ e.tipologia }}</td>
+                <td>{{ e.tipologia }}<br><span class="t2">{{ e.direccion }}</span></td>
                 <td>{{ store.hora(e.reportado_min) }}{{ e.programado ? ' (agenda)' : '' }}</td>
                 <td><span class="est" [class]="'est-' + e.estado">{{ e.estado }}</span></td>
+                <td [class.tarde]="store.tiempoEvento(e).atrasado">{{ store.tiempoEvento(e).texto }}</td>
                 <td>{{ store.etiqueta(e.serenazgo_id) }}</td>
                 <td>{{ e.retraso ?? '—' }}</td>
                 <td>
@@ -262,7 +268,7 @@ const FILAS: [string, string][] = [
                   }
                 </td>
               </tr>
-            } @empty { <tr><td colspan="8">Sin eventos.</td></tr> }
+            } @empty { <tr><td colspan="9">Sin eventos.</td></tr> }
           </tbody>
         </table>
       </div>
@@ -289,6 +295,14 @@ export class PlanPage implements OnInit, OnDestroy {
     return v?.estrategias.find((e) => e.nombre === v.estrategia)?.descripcion ?? '';
   });
   nombre = (p: 'A' | 'M' | 'B') => PRIORIDAD[p].nombre;
+  /** Qué está haciendo un serenazgo: el evento activo (tipo) o cuántos tiene en agenda. */
+  resumen = (s: PlanSerenazgo): string => {
+    const evs = s.eventos.map((id) => this.store.eventosPorId().get(id)).filter((e): e is PlanEvento => !!e);
+    const act = evs.find((e) => e.estado === 'atendiendo' || e.estado === 'en_camino') ?? evs.find((e) => e.estado === 'asignado');
+    if (!act) return evs.length ? `${evs.length} atendidos` : 'Sin eventos';
+    const mas = evs.filter((e) => e.estado !== 'atendido' && e.id !== act.id).length;
+    return `${act.estado === 'atendiendo' ? 'Atendiendo' : act.estado === 'en_camino' ? 'En camino a' : 'Próximo:'} ${act.tipologia}${mas ? ' (+' + mas + ')' : ''}`;
+  };
   nombres = (o: object) => Object.keys(o);
   val = (m: object, k: string) => (m as Record<string, number>)[k];
 
