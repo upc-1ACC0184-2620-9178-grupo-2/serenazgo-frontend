@@ -134,6 +134,23 @@ import { MapaGeoComponent } from '../components/mapa-geo.component';
         </ul>
       </article>
 
+      <article class="card cobertura-card rutas-card">
+        <div class="card-cab"><h2>Rutas recomendadas</h2><span class="cuenta">{{ store.asignaciones().length }}</span></div>
+        <ul class="lista">
+          @for (r of rutas(); track r.a.incidente_id) {
+            <li>
+              <button class="item" type="button" [attr.aria-current]="r.a.incidente_id === store.sel() ? 'true' : null" (click)="store.seleccionar(r.a.incidente_id)">
+                <app-forma [p]="r.prioridad" [size]="16" />
+                <span><span class="t1">{{ r.a.unidad }} → #{{ r.a.incidente_id }}</span><br>
+                  <span class="t2">{{ r.tipologia }} · {{ r.direccion }}</span><br>
+                  <span class="t2">desde {{ r.a.base }} · {{ r.a.ruta.length - 1 }} tramos</span></span>
+                <span class="tm">{{ r.a.tiempo | minutos }}</span>
+              </button>
+            </li>
+          } @empty { <li class="t2">Sin rutas: no hay incidentes atendibles.</li> }
+        </ul>
+      </article>
+
       <article class="card cobertura-card">
         <div class="card-cab"><h2>Sin cobertura</h2><span class="pill-rojo">{{ asig.sin_cobertura.length }}</span></div>
         <div id="minimapa"><app-mapa [mini]="true" /></div>
@@ -165,6 +182,14 @@ export class DespachoPage {
   store = inject(DespachoStore);
 
   nombre = (p: 'A' | 'M' | 'B') => PRIORIDAD[p].nombre;
+  /** Cada ruta recomendada con el incidente al que va (tipo, dirección y prioridad). */
+  rutas = computed(() => {
+    const inc = new Map(this.store.incidentes().map((i) => [i.id_caso, i]));
+    return this.store.asignaciones().map((a) => {
+      const i = inc.get(a.incidente_id);
+      return { a, tipologia: i?.tipologia ?? '', direccion: i?.direccion ?? '', prioridad: (i?.prioridad ?? 'M') as 'A' | 'M' | 'B' };
+    });
+  });
   pct = (a: number, b: number) => (b ? Math.round(a / b * 100) : 0);
   ms = computed(() => String(this.store.asig()?.metricas.calculo_ms ?? 0).replace('.', ','));
   opciones = computed(() => { const b = this.store.baseSel(); return b ? [b, ...b.alternativas] : []; });
