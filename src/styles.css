@@ -267,3 +267,9 @@ app-forma{display:inline-flex;vertical-align:middle}
 .traf-chart{width:100%;height:auto;display:block}
 .plan .sw{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin:0 4px 0 8px}
 @media (max-width:1100px){.plan-doble{grid-template-columns:1fr}}
+
+.blq{display:block;font-weight:400}
+td.tarde,.tarde{color:#8E1A28;font-weight:600}
+.tareas li{margin-bottom:4px}
+.rutas-card .lista .item{grid-template-columns:16px 1fr auto}
+.rutas-card .tm small{display:block;font-weight:400;color:var(--suave);font-size:11px}
